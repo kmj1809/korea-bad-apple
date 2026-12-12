@@ -62,7 +62,7 @@ python -m badapple_korea prepare                 # WorldCover + 시군구 경계
 python -m badapple_korea library                 # 해안 패치 라이브러리 → data/library.npz (수 초)
 python -m badapple_korea frames --video badapple.mp4   # → data/frames.npy
 python -m badapple_korea match                   # 쿼드트리 매칭 → data/plan.npz (12코어 약 7분)
-python -m badapple_korea render --audio badapple.m4a   # 타일 다운로드 + 렌더링 → data/out/bad_apple_korea.mp4
+python -m badapple_korea render --audio badapple.m4a   # 타일 다운로드(약 2.5만 개, 255 MB, 15분) + 렌더링(5분) → data/out/bad_apple_korea.mp4
 
 # 미리보기
 python -m badapple_korea still --frame 2000 --out preview.png
@@ -79,7 +79,7 @@ python -m badapple_korea render --start 1950 --end 2250 --audio badapple.m4a --o
 | `--no-rotate` | 180° 돌린 장소를 쓰지 않음 (모든 칸이 북쪽 위) |
 | `--wetland-as-water` | 습지(일부 갯벌)도 물로 취급 (`prepare` 다시 실행 필요: `data/geo` 삭제) |
 | `--workers N` | 프로세스 수 (기본 CPU-1) |
-| `--crf N` | x264 화질 (기본 18) |
+| `--crf N` | x264 화질 (기본 18 → 약 630 MB. 위성사진은 압축이 잘 안 되니 용량을 줄이려면 23~26) |
 
 매칭 기준(깊이별 허용 정확도, 후보 수 등)은 [`badapple_korea/config.py`](badapple_korea/config.py) 의 `MatchConfig` 에 있습니다.
 
