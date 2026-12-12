@@ -228,11 +228,12 @@ def run(cfg: C.MatchConfig | None = None, workers: int = 0, start: int = 0, end:
     scores = flat[:, 4].astype(np.float32)
     lib = Library()
     stats = compute_stats(lib, leaves, scores, offsets)
-    np.savez(PLAN_PATH, leaves=leaves, scores=scores, offsets=offsets, start=start, end=end, **stats)
+    plan_path = cfg.plan_path or PLAN_PATH
+    np.savez(plan_path, leaves=leaves, scores=scores, offsets=offsets, start=start, end=end, **stats)
     print(f"[match] 평균 정확도 {stats['match'].mean() * 100:.1f}%, 서로 다른 장소 {stats['places'][-1]}곳, "
-          f"칸 {len(leaves)}개 → {PLAN_PATH}", flush=True)
+          f"칸 {len(leaves)}개 → {plan_path}", flush=True)
 
 
-def load_plan():
-    z = np.load(PLAN_PATH)
+def load_plan(path=None):
+    z = np.load(path or PLAN_PATH)
     return {k: z[k] for k in z.files}

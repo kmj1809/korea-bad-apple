@@ -239,7 +239,7 @@ def _encode_cmd(path: Path, rc: C.RenderConfig):
 def _render_chunk(args):
     a, b, rc, path, total = args
     lib = Library()
-    plan = load_plan()
+    plan = load_plan(rc.plan_path)
     frames, _ = load_frames()
     comp = Composer(rc, lib, plan, frames, total)
     proc = subprocess.Popen(_encode_cmd(path, rc), stdin=subprocess.PIPE)
@@ -254,7 +254,7 @@ def run(rc: C.RenderConfig | None = None, workers: int = 0, out: str | None = No
         start: int | None = None, end: int | None = None, threads: int = 8):
     rc = rc or C.RenderConfig()
     lib = Library()
-    plan = load_plan()
+    plan = load_plan(rc.plan_path)
     _, meta = load_frames()
     rc.fps = meta["fps"]
     p0, p1 = int(plan["start"]), int(plan["end"])
@@ -271,8 +271,9 @@ def run(rc: C.RenderConfig | None = None, workers: int = 0, out: str | None = No
     n = b - a
     chunk = max(60, math.ceil(n / workers))
     jobs = []
+    seg_prefix = Path(out).stem if out else "bad_apple_korea"
     for k, s in enumerate(range(a, b, chunk)):
-        jobs.append((s, min(s + chunk, b), rc, OUT_DIR / f"seg_{k:03d}.mp4", meta["count"]))
+        jobs.append((s, min(s + chunk, b), rc, OUT_DIR / f"{seg_prefix}_seg_{k:03d}.mp4", meta["count"]))
     print(f"[render] 프레임 {a}..{b} 를 {len(jobs)}개 조각으로 렌더링 …", flush=True)
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=workers) as ex:
@@ -280,7 +281,7 @@ def run(rc: C.RenderConfig | None = None, workers: int = 0, out: str | None = No
             print(f"[render] {s}..{e} 완료 ({time.time() - t0:.0f}s)", flush=True)
 
     out = Path(out) if out else OUT_DIR / "bad_apple_korea.mp4"
-    lst = OUT_DIR / "segments.txt"
+    lst = OUT_DIR / f"{out.stem}_segments.txt"
     lst.write_text("".join(f"file '{j[3].name}'\n" for j in jobs), encoding="utf-8")
     cmd = [ffmpeg_exe(), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst)]
     if audio:
@@ -297,7 +298,7 @@ def run(rc: C.RenderConfig | None = None, workers: int = 0, out: str | None = No
 def still(t: int, out: str, rc: C.RenderConfig | None = None):
     """한 프레임만 PNG 로 (미리보기/디버그용)."""
     rc = rc or C.RenderConfig()
-    lib, plan = Library(), load_plan()
+    lib, plan = Library(), load_plan(rc.plan_path)
     frames, meta = load_frames()
     TileStore(rc.imagery_year).fetch(required_tiles(lib, plan, rc, t, t + 1))
     comp = Composer(rc, lib, plan, frames, meta["count"])

@@ -76,6 +76,7 @@ class RenderConfig:
     crf: int = 18
     label_min_cell: int = 170   # 이보다 작은 셀에는 지명 라벨을 그리지 않는다
     grade: float = 0.75         # 물/육지 마스크 기반 색보정 세기 (0 = 원본 색)
+    plan_path: str | None = None  # 매칭 결과 파일 (기본 data/plan.npz)
 
 
 @dataclass
@@ -88,4 +89,5 @@ class MatchConfig:
     sticky_margin: float = 0.012                # 직전 프레임 패치 유지 허용 오차
     allow_rot180: bool = True
     seed: int = 1234
+    plan_path: str | None = None                # 매칭 결과 파일 (기본 data/plan.npz)
     extra: dict = field(default_factory=dict)

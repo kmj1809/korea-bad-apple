@@ -69,13 +69,23 @@ python -m badapple_korea still --frame 2000 --out preview.png
 python -m badapple_korea render --start 1950 --end 2250 --audio badapple.m4a --out test.mp4
 ```
 
+### 칸 크기를 바꾼 버전 따로 만들기
+
+`--plan` 으로 매칭 결과 파일을 따로 두면 기존 결과를 덮어쓰지 않습니다. 예: 최대 8x8 칸 버전 (칸이 더 크고 지명이 잘 보이는 대신 윤곽은 덜 정밀함)
+
+```bash
+python -m badapple_korea match  --max-depth 3 --plan data/plan_8x8.npz
+python -m badapple_korea render --plan data/plan_8x8.npz --audio badapple.m4a --out data/out/bad_apple_korea_8x8.mp4
+```
+
 ### 주요 옵션
 
 | 옵션 | 설명 |
 |---|---|
 | `--year 2016…2024` | Sentinel-2 cloudless 연도 (기본 2024). 라이선스 참고 |
 | `--grade 0~1` | 물/육지 색보정 세기 (기본 0.75, 0 = 원본 색) |
-| `--max-depth N` | 쿼드트리 최대 깊이 (기본 4 → 16x16 칸) |
+| `--max-depth N` | 쿼드트리 최대 깊이 (기본 4 → 16x16 칸, 3 → 8x8 칸) |
+| `--plan 경로` | 매칭 결과 파일 (기본 `data/plan.npz`) |
 | `--no-rotate` | 180° 돌린 장소를 쓰지 않음 (모든 칸이 북쪽 위) |
 | `--wetland-as-water` | 습지(일부 갯벌)도 물로 취급 (`prepare` 다시 실행 필요: `data/geo` 삭제) |
 | `--workers N` | 프로세스 수 (기본 CPU-1) |

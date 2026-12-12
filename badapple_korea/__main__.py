@@ -37,14 +37,15 @@ def main(argv=None):
     ap.add_argument("--no-rotate", action="store_true", help="180° 회전한 패치를 쓰지 않음 (모두 북쪽이 위)")
     ap.add_argument("--wetland-as-water", action="store_true", help="습지(갯벌 일부)를 물로 취급")
     ap.add_argument("--grade", type=float, default=0.75, help="물/육지 색보정 세기 0~1 (0 = 위성사진 원본 색)")
+    ap.add_argument("--plan", help="매칭 결과 파일 경로 (기본 data/plan.npz). 설정별로 따로 두고 싶을 때")
     ap.add_argument("--threads", type=int, default=8, help="타일 다운로드 동시 연결 수")
     a = ap.parse_args(argv)
 
-    mc = C.MatchConfig(max_depth=a.max_depth, allow_rot180=not a.no_rotate)
+    mc = C.MatchConfig(max_depth=a.max_depth, allow_rot180=not a.no_rotate, plan_path=a.plan)
     if a.max_depth != 4:
         base = list(mc.accept[:-1])
         mc.accept = tuple((base + [base[-1]] * a.max_depth)[: a.max_depth] + [0.0])
-    rc = C.RenderConfig(imagery_year=a.year, font_path=a.font, crf=a.crf, grade=a.grade)
+    rc = C.RenderConfig(imagery_year=a.year, font_path=a.font, crf=a.crf, grade=a.grade, plan_path=a.plan)
 
     if a.command in ("prepare", "all"):
         from . import prepare
