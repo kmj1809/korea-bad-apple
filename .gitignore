@@ -1,0 +1,11 @@
+# 내려받은 데이터, 중간 산출물, 결과 영상 (용량이 크고 원본 영상/음원은 저작물)
+data/
+*.mp4
+*.webm
+*.m4a
+frame_*.png
+
+__pycache__/
+*.pyc
+.venv/
+venv/
