@@ -21,7 +21,7 @@ from . import config as C
 from .frames import load as load_frames
 from .library import KIND_LAND, KIND_WATER, Library, coarse_from_frac, pack_bits
 
-PLAN_PATH = C.DATA / "plan.npz"
+PLAN_PATH = C.RDATA / "plan.npz"
 NBITS = C.DESC_W * C.DESC_H
 
 

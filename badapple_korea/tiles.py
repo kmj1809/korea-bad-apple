@@ -97,7 +97,7 @@ class PatchRenderer:
         self.store = store
         self.grid = MaskGrid()
         self.grade = grade
-        self.water = np.load(C.DATA / "geo" / "water.npy", mmap_mode="r") if grade > 0 else None
+        self.water = np.load(C.RDATA / "geo" / "water.npy", mmap_mode="r") if grade > 0 else None
         self.crop_cache: OrderedDict = OrderedDict()
         self.tile_cache: OrderedDict = OrderedDict()
         self.cache_size = cache_size

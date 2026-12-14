@@ -1,10 +1,10 @@
 """2단계: 패치 라이브러리 만들기.
 
-대한민국 해안·호수·강을 여러 크기(약 4~24 km)의 4:3 창으로 훑어서,
+대한민국(또는 북한) 해안·호수·강을 여러 크기(약 4~24 km)의 4:3 창으로 훑어서,
 각 창의 물/육지 모양을 비트 디스크립터로 저장한다. 프레임의 한 칸과 모양이
 가장 비슷한 실제 장소를 찾을 때 이 디스크립터끼리 해밍 거리를 비교한다.
 
-결과물: data/library.npz
+결과물: data/library.npz (북한: data/north/library.npz)
 """
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ from numpy.lib.stride_tricks import sliding_window_view
 from . import config as C
 from .geo import MaskGrid, meters_per_px
 
-GEO = C.DATA / "geo"
-LIB_PATH = C.DATA / "library.npz"
+GEO = C.RDATA / "geo"
+LIB_PATH = C.RDATA / "library.npz"
 
 KIND_MIXED, KIND_WATER, KIND_LAND = 0, 1, 2
 
@@ -50,6 +50,21 @@ def _box(s: np.ndarray, ys, xs, h, w):
     return s[ys + h, xs + w] - s[ys, xs + w] - s[ys + h, xs] + s[ys, xs]
 
 
+def foreign_land(grid: MaskGrid, water: np.ndarray, muni: np.ndarray) -> np.ndarray:
+    """다른 나라 땅 (1.0) — 이런 땅이 섞인 창은 쓰지 않는다."""
+    if C.REGION.key == "north":
+        # 북한 시·군 경계 밖의 육지 = 중국, 러시아, 대한민국(서해5도 포함).
+        # 경계선이 물/육지 마스크보다 거칠어서 경계 안쪽 땅이 외국으로 잡히지 않도록 약 200 m 넓힌다.
+        inside = cv2.dilate((muni > 0).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+        return ((water < 0.5) & (inside == 0)).astype(np.float32)
+    # 대한민국: 북한, 쓰시마/규슈
+    lon_c, _ = grid.to_lonlat(np.arange(grid.W) + 0.5, np.zeros(1))
+    _, lat_c = grid.to_lonlat(np.zeros(1), np.arange(grid.H) + 0.5)
+    north = (lat_c > 37.55)[:, None]
+    japan = (lat_c < 35.1)[:, None] & (lon_c > 129.15)[None, :]
+    return ((water < 0.5) & (muni == 0) & (north | japan)).astype(np.float32)
+
+
 def run(max_per_scale: int = 70000, pure_per_scale: int = 2500, stride_div: int = 8, seed: int = 0):
     rng = np.random.default_rng(seed)
     grid = MaskGrid()
@@ -59,13 +74,7 @@ def run(max_per_scale: int = 70000, pure_per_scale: int = 2500, stride_div: int 
     seamuni = np.load(GEO / "seamuni.npy")
     labels = json.load(open(GEO / "labels.json", encoding="utf-8"))
 
-    # 외국 땅 (북한, 쓰시마/규슈) — 이런 땅이 섞인 창은 쓰지 않는다
-    lon_c, _ = grid.to_lonlat(np.arange(grid.W) + 0.5, np.zeros(1))
-    _, lat_c = grid.to_lonlat(np.zeros(1), np.arange(grid.H) + 0.5)
-    north = (lat_c > 37.55)[:, None]
-    japan = (lat_c < 35.1)[:, None] & (lon_c > 129.15)[None, :]
-    foreign = ((water < 0.5) & (muni == 0) & (north | japan)).astype(np.float32)
-    del north, japan
+    foreign = foreign_land(grid, water, muni)
 
     out = {k: [] for k in ["gx", "gy", "w", "kind", "rot", "label", "bright", "wfrac"]}
     fine_all, coarse_all = [], []
@@ -123,7 +132,7 @@ def run(max_per_scale: int = 70000, pure_per_scale: int = 2500, stride_div: int 
                     out["label"].append(lab[sub])
                     out["bright"].append(bf[sub])
                     out["wfrac"].append(wf[sub])
-        log(f"폭 {W:3d}px (~{W * meters_per_px(36, grid.z) / 1000:4.1f} km): 해안 {len(mixed):6d}, 바다 {len(pw):5d}, 육지 {len(pl):5d}")
+        log(f"폭 {W:3d}px (~{W * meters_per_px(C.REGION.map_lat, grid.z) / 1000:4.1f} km): 해안 {len(mixed):6d}, 바다 {len(pw):5d}, 육지 {len(pl):5d}")
 
     arrays = {k: np.concatenate(v) for k, v in out.items()}
     arrays["fine"] = np.concatenate(fine_all)
@@ -137,7 +146,7 @@ def run(max_per_scale: int = 70000, pure_per_scale: int = 2500, stride_div: int 
     lon, lat = grid.to_lonlat(gx, gy)
     arrays["lon"] = lon.astype(np.float32)
     arrays["lat"] = lat.astype(np.float32)
-    arrays["km"] = (arrays["w"] * meters_per_px(36.0, grid.z) / 1000).astype(np.float32)
+    arrays["km"] = (arrays["w"] * meters_per_px(C.REGION.map_lat, grid.z) / 1000).astype(np.float32)
     # 패치 중심이 바다인지 (라벨을 "○○ 앞바다" 로 쓰기 위해)
     cgx = gx.astype(np.int64).clip(0, grid.W - 1)
     cgy = gy.astype(np.int64).clip(0, grid.H - 1)
