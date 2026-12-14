@@ -4,6 +4,8 @@
 프레임의 **검은 부분은 바다·호수·강**, **흰 부분은 육지**로, 대한민국 해안선 중에서 모양이 가장 비슷한 곳을 찾아
 쿼드트리 격자로 이어 붙입니다. ("Bad Apple!! but every frame is real satellite imagery of Vietnam" 영상과 같은 방식)
 
+`--region north` 를 붙이면 같은 방식으로 **북한 버전**도 만들 수 있습니다. ([아래](#북한-버전) 참고)
+
 ![preview](docs/preview.jpg)
 
 ## 어떻게 동작하나
@@ -11,6 +13,7 @@
 ```
 WorldCover 토지피복(10 m) ──► 물/육지 마스크 (z11 메르카토르, 약 62 m/px)
 통계청 시군구 경계 ─────────► 지명 라벨, 영토 판정(북한·일본 땅 제외)
+  (북한 버전: geoBoundaries 시·군 경계 → 중국·러시아·대한민국 땅 제외)
                                   │
                                   ▼
           해안·호수·강을 4~24 km 크기 4:3 창으로 훑기 (약 44만 개, 180° 회전 포함)
@@ -78,10 +81,34 @@ python -m badapple_korea match  --max-depth 3 --plan data/plan_8x8.npz
 python -m badapple_korea render --plan data/plan_8x8.npz --audio badapple.m4a --out data/out/bad_apple_korea_8x8.mp4
 ```
 
+### 북한 버전
+
+모든 명령에 `--region north` 를 붙이면 북한 해안·호수·강으로 만듭니다. 중간 산출물(`geo`, `library.npz`, `plan.npz`)은
+`data/north/` 에 따로 저장되므로 대한민국 버전 결과를 덮어쓰지 않고, 프레임(`data/frames.npy`)과 위성 타일 캐시(`data/tiles`)는 같이 씁니다.
+
+```bash
+# 한 번에
+python -m badapple_korea all --region north --video badapple.mp4 --audio badapple.m4a
+
+# 대한민국 버전을 이미 만들었다면 frames 단계는 건너뛰어도 됨
+python -m badapple_korea prepare --region north   # WorldCover 9장 + 북한 시·군 경계 → data/north/geo/
+python -m badapple_korea library --region north   # → data/north/library.npz (약 26만 개)
+python -m badapple_korea match   --region north   # → data/north/plan.npz
+python -m badapple_korea render  --region north --audio badapple.m4a   # → data/out/bad_apple_north_korea.mp4
+```
+
+- **행정구역**: geoBoundaries 의 북한 시·군 179개(ADM2)와 도 11개(ADM1)를 쓰고, 이름은 북한식 한글 표기로 바꿉니다
+  ([`nk_names.py`](badapple_korea/nk_names.py), 예: 평북 룡천군, 함남 신포시 앞바다). 평양·남포·라선은 도 이름 없이 씁니다.
+  원자료가 2019년 기준이라 그 뒤의 개편은 반영되지 않았습니다.
+- **영토 판정**: 북한 시·군 경계 밖의 땅(중국, 러시아, 대한민국·서해5도)이 섞인 창은 쓰지 않습니다.
+  그래서 압록강·두만강 국경 쪽 강변은 대부분 빠지고, 해안·대동강·청천강·저수지 위주로 고릅니다.
+- 해안선이 대한민국보다 단순해서 후보 장소 수는 60% 정도입니다.
+
 ### 주요 옵션
 
 | 옵션 | 설명 |
 |---|---|
+| `--region south/north` | 대한민국(기본) / 북한 |
 | `--year 2016…2024` | Sentinel-2 cloudless 연도 (기본 2024). 라이선스 참고 |
 | `--grade 0~1` | 물/육지 색보정 세기 (기본 0.75, 0 = 원본 색) |
 | `--max-depth N` | 쿼드트리 최대 깊이 (기본 4 → 16x16 칸, 3 → 8x8 칸) |
@@ -100,6 +127,7 @@ python -m badapple_korea render --plan data/plan_8x8.npz --audio badapple.m4a --
 | 위성사진 | [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (Contains modified Copernicus Sentinel data) | 2016년판 CC BY 4.0, **2018년 이후판 CC BY-NC-SA 4.0 (비상업)** |
 | 물/육지 | [ESA WorldCover 2021 v200](https://esa-worldcover.org) | CC BY 4.0 |
 | 행정구역 | 통계청 SGIS 2018 시군구 경계 ([southkorea-maps](https://github.com/southkorea/southkorea-maps)) | 공공누리 제1유형 |
+| 행정구역 (북한) | [geoBoundaries](https://www.geoboundaries.org) PRK ADM1/ADM2 (원자료: OCHA ROAP, WFP) | CC BY 3.0 IGO |
 | 원곡·원본 PV | Bad Apple!! feat. nomico (Alstroemeria Records), 그림자 PV: Anira / 원작: ZUN | 저장소에 포함하지 않음 |
 
 결과 영상을 수익화하는 등 **상업적으로 쓰려면 `--year 2016`** 을 쓰거나 EOX의 상업 라이선스를 확인하세요.

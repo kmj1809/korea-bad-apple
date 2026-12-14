@@ -1,7 +1,7 @@
 """4단계: 매칭 결과(plan)를 1920x1080 영상으로 그린다.
 
 왼쪽 1440x1080: 위성사진 모자이크 (칸마다 시군구 라벨)
-오른쪽 480x1080: 원본 프레임, 마스크 비교, 대한민국 지도(현재 칸 위치), 통계
+오른쪽 480x1080: 원본 프레임, 마스크 비교, 지도(현재 칸 위치), 통계
 """
 from __future__ import annotations
 
@@ -77,13 +77,15 @@ class Composer:
         self.px = rc.main_w + 16           # 오른쪽 패널 안쪽 시작 x
         self.pw = rc.width - rc.main_w - 32
         self.n_munis = len(lib.names) - 1
+        self.n_provs = len(set(lib.provs) - {""})
+        self.region = C.REGION
         self._build_map()
 
     # -- 지도 ---------------------------------------------------------------
     def _build_map(self):
-        outline = json.load(open(C.DATA / "geo" / "outline.json", encoding="utf-8"))
-        lon0, lon1, lat0, lat1 = 124.5, 131.95, 33.05, 38.7
-        k = math.cos(math.radians(36.0))
+        outline = json.load(open(C.RDATA / "geo" / "outline.json", encoding="utf-8"))
+        lon0, lon1, lat0, lat1 = C.REGION.map_bounds
+        k = math.cos(math.radians(C.REGION.map_lat))
         box_w, box_h = self.pw, 400
         s = min(box_w / ((lon1 - lon0) * k), box_h / (lat1 - lat0))
         ox = (box_w - (lon1 - lon0) * k * s) / 2
@@ -178,10 +180,10 @@ class Composer:
         px, P, L = self.px, self.plan, self.lib
         f = self.fonts
         dr.text((px, 18), "BAD APPLE!!", font=f(30), fill=FG)
-        dr.text((px, 56), "대한민국 위성지도 버전", font=f(17), fill=DIM)
+        dr.text((px, 56), self.region.subtitle, font=f(17), fill=DIM)
         dr.text((px, 78), "ORIGINAL", font=f(13), fill=DIM)
         dr.text((px + self.pw - 216, 78), "SATELLITE + MASK", font=f(13), fill=DIM)
-        dr.text((px, 278), "대한민국", font=f(13), fill=DIM)
+        dr.text((px, 278), self.region.country, font=f(13), fill=DIM)
 
         h = int(P["highlight"][t])
         lat, lon = float(L.lat[h]), float(L.lon[h])
@@ -194,8 +196,8 @@ class Composer:
             ("TILES", f"{len(leaves)}"),
             ("FRAME", f"{t + 1:,} / {self.total:,}"),
             ("PLACES", f"{int(P['places'][t]):,}"),
-            ("시군구", f"{int(P['munis'][t])} / {self.n_munis}"),
-            ("시도", f"{int(P['provs'][t])} / 17"),
+            (self.region.admin_label, f"{int(P['munis'][t])} / {self.n_munis}"),
+            (self.region.prov_label, f"{int(P['provs'][t])} / {self.n_provs}"),
             ("이동 거리", f"{P['km'][t]:,.0f} km"),
         ]
         y = 790
@@ -206,7 +208,7 @@ class Composer:
             dr.text((cx, cy + 16), v, font=f(24), fill=ACCENT if k == "MATCH" else FG)
         yr = self.rc.imagery_year
         credit = (f"위성: Sentinel-2 cloudless {yr} by EOX (Copernicus Sentinel data {yr})\n"
-                  "물/육지: ESA WorldCover 2021 · 경계: 통계청 SGIS (공공누리 1유형)\n"
+                  f"물/육지: ESA WorldCover 2021 · {self.region.boundary_credit}\n"
                   "원곡: Bad Apple!! feat. nomico (Alstroemeria Records) · PV: Anira")
         dr.multiline_text((px, self.rc.height - 64), credit, font=f(11), fill=(110, 118, 130), spacing=5)
 
@@ -271,7 +273,7 @@ def run(rc: C.RenderConfig | None = None, workers: int = 0, out: str | None = No
     n = b - a
     chunk = max(60, math.ceil(n / workers))
     jobs = []
-    seg_prefix = Path(out).stem if out else "bad_apple_korea"
+    seg_prefix = Path(out).stem if out else C.REGION.out_name
     for k, s in enumerate(range(a, b, chunk)):
         jobs.append((s, min(s + chunk, b), rc, OUT_DIR / f"{seg_prefix}_seg_{k:03d}.mp4", meta["count"]))
     print(f"[render] 프레임 {a}..{b} 를 {len(jobs)}개 조각으로 렌더링 …", flush=True)
@@ -280,7 +282,7 @@ def run(rc: C.RenderConfig | None = None, workers: int = 0, out: str | None = No
         for s, e in ex.map(_render_chunk, jobs):
             print(f"[render] {s}..{e} 완료 ({time.time() - t0:.0f}s)", flush=True)
 
-    out = Path(out) if out else OUT_DIR / "bad_apple_korea.mp4"
+    out = Path(out) if out else OUT_DIR / f"{C.REGION.out_name}.mp4"
     lst = OUT_DIR / f"{out.stem}_segments.txt"
     lst.write_text("".join(f"file '{j[3].name}'\n" for j in jobs), encoding="utf-8")
     cmd = [ffmpeg_exe(), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst)]

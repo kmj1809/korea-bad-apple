@@ -4,18 +4,68 @@
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 
+
+# ---------------------------------------------------------------------------
+# 지역 (대한민국 / 북한)
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Region:
+    key: str
+    country: str                 # HUD 지도 제목
+    subtitle: str                # HUD 부제
+    bbox_lon: tuple              # 마스크 격자가 덮는 경위도 상자
+    bbox_lat: tuple
+    worldcover_tiles: tuple      # 3°x3° WorldCover 타일 (남서쪽 모서리 이름)
+    map_bounds: tuple            # HUD 지도 범위 (lon0, lon1, lat0, lat1)
+    map_lat: float               # HUD 지도 가로 축척 기준 위도
+    admin_label: str             # HUD 통계 이름 (시군구 / 시·군)
+    prov_label: str              # HUD 통계 이름 (시도 / 도·직할시)
+    out_name: str                # 결과 영상 파일 이름(확장자 제외)
+    data_dir: Path               # 지역별 중간 산출물(geo, library, plan) 위치
+    boundary_credit: str
+
+
+REGIONS = {
+    "south": Region(
+        key="south", country="대한민국", subtitle="대한민국 위성지도 버전",
+        # 대한민국 전체(독도 포함)
+        bbox_lon=(124.0, 132.0), bbox_lat=(33.0, 39.0),
+        worldcover_tiles=("N33E123", "N33E126", "N33E129", "N36E123", "N36E126", "N36E129"),
+        map_bounds=(124.5, 131.95, 33.05, 38.7), map_lat=36.0,
+        admin_label="시군구", prov_label="시도", out_name="bad_apple_korea",
+        data_dir=DATA,  # 예전 경로 그대로 (data/geo, data/library.npz, data/plan.npz)
+        boundary_credit="경계: 통계청 SGIS (공공누리 1유형)",
+    ),
+    "north": Region(
+        key="north", country="북한", subtitle="북한 위성지도 버전",
+        # 북한 전체 + 압록강·두만강 건너편까지 (국경 밖 땅을 가려내려면 그쪽 물/육지도 필요)
+        bbox_lon=(124.0, 131.0), bbox_lat=(37.4, 43.1),
+        worldcover_tiles=("N36E123", "N36E126", "N36E129", "N39E123", "N39E126", "N39E129",
+                          "N42E123", "N42E126", "N42E129"),
+        map_bounds=(124.1, 130.8, 37.55, 43.05), map_lat=40.0,
+        admin_label="시·군", prov_label="도·직할시", out_name="bad_apple_north_korea",
+        data_dir=DATA / "north",
+        boundary_credit="경계: geoBoundaries / OCHA ROAP·WFP (CC BY 3.0 IGO)",
+    ),
+}
+
+# 지역은 환경 변수로 정한다. 그래야 Windows/macOS 에서 spawn 으로 뜨는 작업 프로세스도
+# 같은 지역 설정을 import 시점에 그대로 받는다. (__main__ 의 --region 이 이 값을 설정)
+REGION = REGIONS[os.environ.get("BADAPPLE_REGION", "south")]
+RDATA = REGION.data_dir
+
 # ---------------------------------------------------------------------------
 # 지리 범위 / 격자
 # ---------------------------------------------------------------------------
-# 대한민국 전체(독도 포함)를 덮는 경위도 상자
-BBOX_LON = (124.0, 132.0)
-BBOX_LAT = (33.0, 39.0)
+BBOX_LON = REGION.bbox_lon
+BBOX_LAT = REGION.bbox_lat
 
 # 물/육지 마스크를 만드는 웹 메르카토르 줌 레벨 (z11 ≈ 위도 36°에서 픽셀당 62 m)
 MASK_ZOOM = 11
@@ -30,11 +80,18 @@ WORLDCOVER_URL = (
     "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/"
     "ESA_WorldCover_10m_2021_v200_{tile}_Map.tif"
 )
-WORLDCOVER_TILES = ["N33E123", "N33E126", "N33E129", "N36E123", "N36E126", "N36E129"]
+WORLDCOVER_TILES = list(REGION.worldcover_tiles)
 
 BOUNDARY_URL = (
     "https://raw.githubusercontent.com/southkorea/southkorea-maps/master/"
     "kostat/2018/json/skorea-municipalities-2018-geo.json"
+)
+
+# 북한 시·군(ADM2, 179개)과 도(ADM1) 경계. OCHA ROAP/WFP 자료를 geoBoundaries 가 정리한 것.
+# 저장소에는 Git LFS 로 들어 있어서 media.githubusercontent.com 으로 받아야 한다.
+NK_BOUNDARY_URL = (
+    "https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/main/releaseData/gbOpen/PRK/"
+    "{adm}/geoBoundaries-PRK-{adm}.geojson"
 )
 
 # EOX Sentinel-2 cloudless. 2016년판(레이어 "s2cloudless")만 CC BY 4.0이고,
